@@ -1,0 +1,159 @@
+Raptors Corrections Cell Control System User Guide & Wiring Instructions
+
+================================================== OVERVIEW
+==================================================
+
+The Raptors Cell Control System provides secure control of:
+
+-   JAIL Door
+-   CELL 1 Door
+-   CELL 2 Door
+-   Control Box Fade Door
+-   Internal and External Door Buttons
+-   Role Based Access
+-   User Whitelisting
+-   User Blacklisting
+-   Status LEDs
+-   EGP Status Display
+-   Anti Spam Protection
+
+The system supports both chat commands and physical wire buttons.
+
+================================================== CHAT COMMANDS
+==================================================
+
+!j Toggle JAIL Door
+
+!c1 Toggle CELL 1 Door
+
+!c2 Toggle CELL 2 Door
+
+!jfade Open the Control Box Fade Door
+
+!jstate Reset door state indicators
+
+================================================== USER MANAGEMENT
+==================================================
+
+!jadd PlayerName Add player to whitelist
+
+!jdel PlayerName Remove player from whitelist
+
+!jblacklist PlayerName Blacklist player
+
+!junblacklist PlayerName Remove player from blacklist
+
+!jlist Display whitelist, blacklist and active role groups
+
+================================================== ROLE ACCESS
+==================================================
+
+Enable: !jaddrole LAW_ENFORCEMENT !jaddrole GOVERNMENT !jaddrole
+EMERGENCY
+
+Disable: !jdelrole LAW_ENFORCEMENT !jdelrole GOVERNMENT !jdelrole
+EMERGENCY
+
+Built-in Roles:
+
+LAW_ENFORCEMENT - Mayor - Police Officer - Police Chief - SWAT
+
+GOVERNMENT - Mayor - Government Official - Civil Protection - City
+Administrator
+
+EMERGENCY - Medic - Firefighter - Paramedic
+
+================================================== PHYSICAL BUTTON
+SYSTEM ==================================================
+
+Players must: - Be within approximately 220 units of the button - Be the
+owner, whitelisted, or in an authorised role - Not be blacklisted
+
+================================================== WIRE INPUTS
+==================================================
+
+JBTN External JAIL Button JBTN2 Internal JAIL Button
+
+C1BTN External CELL 1 Button C1BTN2 Internal CELL 1 Button
+
+C2BTN External CELL 2 Button C2BTN2 Internal CELL 2 Button
+
+ALLBTN Master Override Input No whitelist checks performed
+
+================================================== BUTTON ENTITY INPUTS
+==================================================
+
+JBUTTON JBUTTON2
+
+C1BUTTON C1BUTTON2
+
+C2BUTTON C2BUTTON2
+
+These inputs must be wired to the actual button entities.
+
+================================================== OUTPUTS
+==================================================
+
+J JAIL Door Pulse C1 CELL 1 Door Pulse C2 CELL 2 Door Pulse
+
+FADE Control Box Fade Door Output
+
+================================================== CONTROL BOX FADE DOOR
+==================================================
+
+The Fade Door is not a prison door.
+
+It protects the control box containing:
+
+-   Jail Controls
+-   Cell Controls
+-   Override Keypad
+-   Wire Users
+-   EGP Display
+-   Control Electronics
+
+Access command:
+
+!jfade
+
+The fade door automatically closes after approximately 5 seconds.
+
+================================================== STATUS LEDS
+==================================================
+
+JOPENLED 0 = Closed 1 = Open
+
+C1OPENLED 0 = Closed 1 = Open
+
+C2OPENLED 0 = Closed 1 = Open
+
+================================================== EGP DISPLAY
+==================================================
+
+Wire EGP Screen to:
+
+HUD
+
+Displays: - JAIL Status - CELL 1 Status - CELL 2 Status - Recent
+Activity Log
+
+================================================== ANTI-SPAM PROTECTION
+==================================================
+
+Each door group has an independent 1.5 second cooldown.
+
+JAIL, CELL 1, CELL 2 and ALL CELLS cannot be spammed repeatedly.
+
+================================================== RECOMMENDED LAYOUT
+==================================================
+
+JAIL - External Button - Internal Button - Status Light
+
+CELL 1 - External Button - Internal Button - Status Light
+
+CELL 2 - External Button - Internal Button - Status Light
+
+CONTROL BOX - Fade Door - EGP Screen - Wire Users - Jail Controls - Cell
+Controls - Override Keypad
+
+Version: 2 Cell Edition

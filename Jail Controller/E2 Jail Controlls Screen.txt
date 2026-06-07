@@ -1,0 +1,88 @@
+@name Raptors Jail Command EGP Screen
+@inputs EGP:wirelink
+@persist
+@trigger none
+
+if (first() | dupefinished()) {
+    timer("draw", 500)
+}
+
+if (clk("draw")) {
+    if (EGP != nowirelink()) {
+        EGP:egpClear()
+
+        EGP:egpBox(1, vec2(256, 256), vec2(500, 500))
+        EGP:egpColor(1, vec4(10, 10, 10, 230))
+
+        EGP:egpBox(2, vec2(256, 35), vec2(500, 55))
+        EGP:egpColor(2, vec4(120, 0, 0, 255))
+
+        EGP:egpText(3, "RAPTORS CORRECTIONS", vec2(256, 23))
+        EGP:egpAlign(3, 1, 1)
+        EGP:egpSize(3, 28)
+        EGP:egpColor(3, vec(255, 255, 255))
+
+        EGP:egpText(4, "ACCESS TERMINAL", vec2(256, 55))
+        EGP:egpAlign(4, 1, 1)
+        EGP:egpSize(4, 18)
+        EGP:egpColor(4, vec(220, 220, 220))
+
+        EGP:egpText(10, "DOOR CONTROL", vec2(40, 100))
+        EGP:egpSize(10, 22)
+        EGP:egpColor(10, vec(255, 80, 80))
+
+        EGP:egpText(11, "!j      Jail Door", vec2(55, 135))
+        EGP:egpText(12, "!c1     Cell 1", vec2(55, 165))
+        EGP:egpText(13, "!c2     Cell 2", vec2(55, 195))
+        EGP:egpText(14, "!fade   Front Gate", vec2(55, 225))
+        EGP:egpText(15, "!jstate Reset LEDs", vec2(55, 255))
+
+        EGP:egpText(20, "ADMIN ACCESS", vec2(40, 310))
+        EGP:egpSize(20, 22)
+        EGP:egpColor(20, vec(255, 80, 80))
+
+        EGP:egpText(21, "!jadd <player>", vec2(55, 345))
+        EGP:egpText(22, "!jdel <player>", vec2(55, 375))
+        EGP:egpText(23, "!jblacklist <player>", vec2(55, 405))
+        EGP:egpText(24, "!junblacklist <player>", vec2(55, 435))
+        EGP:egpText(25, "!jlist", vec2(55, 465))
+
+        EGP:egpText(30, "AUTO ROLES", vec2(295, 100))
+        EGP:egpSize(30, 22)
+        EGP:egpColor(30, vec(255, 80, 80))
+
+        EGP:egpText(31, "LAW_ENFORCEMENT", vec2(310, 135))
+        EGP:egpText(32, "GOVERNMENT", vec2(310, 165))
+        EGP:egpText(33, "EMERGENCY", vec2(310, 195))
+
+        EGP:egpText(40, "ACCESS STATUS", vec2(295, 255))
+        EGP:egpSize(40, 22)
+        EGP:egpColor(40, vec(255, 80, 80))
+
+        EGP:egpText(41, "Accepted = Authorised", vec2(310, 290))
+        EGP:egpColor(41, vec(0, 255, 120))
+
+        EGP:egpText(42, "Denied = No Access", vec2(310, 320))
+        EGP:egpColor(42, vec(255, 60, 60))
+
+        EGP:egpText(50, "Authorised Personnel Only", vec2(256, 485))
+        EGP:egpAlign(50, 1, 1)
+        EGP:egpSize(50, 18)
+        EGP:egpColor(50, vec(220, 220, 220))
+
+        for (I = 11, 15) {
+            EGP:egpSize(I, 18)
+            EGP:egpColor(I, vec(255, 255, 255))
+        }
+
+        for (I = 21, 25) {
+            EGP:egpSize(I, 18)
+            EGP:egpColor(I, vec(255, 255, 255))
+        }
+
+        for (I = 31, 33) {
+            EGP:egpSize(I, 18)
+            EGP:egpColor(I, vec(255, 255, 255))
+        }
+    }
+}

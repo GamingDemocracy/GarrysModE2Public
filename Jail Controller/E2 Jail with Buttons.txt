@@ -1,0 +1,558 @@
+@name James Raptors Cell Controller 2 Cell
+@inputs JBTN JBTN2 C1BTN C1BTN2 C2BTN C2BTN2 ALLBTN JBUTTON:entity JBUTTON2:entity C1BUTTON:entity C1BUTTON2:entity C2BUTTON:entity C2BUTTON2:entity HUD:wirelink
+@outputs J C1 C2 FADE JOPENLED C1OPENLED C2OPENLED
+@persist Whitelist:table JobGroups:table AddedJobs:table JobData:table Blacklist:table
+@persist Msg:string
+@persist JLast J2Last C1Last C12Last C2Last C22Last AllLast
+@persist Args:array Command:string Role:string Target:entity
+@persist JOpen C1Open C2Open FadeOpen
+@persist Last1:string Last2:string Last3:string Last4:string Last5:string
+@persist Keys:array Values:array Roles:array
+@persist DetectRadius
+@persist JailCooldown Cell1Cooldown Cell2Cooldown AllCooldown
+@trigger none
+
+if (first()) {
+    Whitelist = table(owner():steamID() = owner():name())
+    Blacklist = table()
+    JobGroups = table()
+    AddedJobs = table()
+
+    JobData = table(
+        "LAW_ENFORCEMENT" = array("Mayor", "Police Officer", "Police Chief", "SWAT", "SWAT Commander", "Secret Service", "Civil Protection", "CUSTOM_POLICE"),
+        "GOVERNMENT" = array("Mayor", "Government Official", "Civil Protection", "City Administrator"),
+        "EMERGENCY" = array("Medic", "Firefighter", "Paramedic")
+    )
+
+    foreach (K:number, JobName:string = JobData["LAW_ENFORCEMENT",array]) {
+        JobGroups[JobName,string] = "LAW_ENFORCEMENT"
+    }
+    AddedJobs["LAW_ENFORCEMENT",string] = "LAW_ENFORCEMENT"
+
+    foreach (K:number, JobName:string = JobData["GOVERNMENT",array]) {
+        JobGroups[JobName,string] = "GOVERNMENT"
+    }
+    AddedJobs["GOVERNMENT",string] = "GOVERNMENT"
+
+    DetectRadius = 220
+
+    JailCooldown = 0
+    Cell1Cooldown = 0
+    Cell2Cooldown = 0
+    AllCooldown = 0
+
+    J = 0
+    C1 = 0
+    C2 = 0
+    FADE = 0
+
+    JOpen = 0
+    C1Open = 0
+    C2Open = 0
+    FadeOpen = 0
+
+    JOPENLED = 0
+    C1OPENLED = 0
+    C2OPENLED = 0
+
+    Last1 = "No cell events yet"
+    Last2 = ""
+    Last3 = ""
+    Last4 = ""
+    Last5 = ""
+
+    timer("button_check", 50)
+    timer("hud_update", 500)
+}
+
+function void updateLEDs() {
+    JOPENLED = JOpen
+    C1OPENLED = C1Open
+    C2OPENLED = C2Open
+}
+
+function number isDoorCommand(Text:string) {
+    if (Text == "!j") { return 1 }
+    if (Text == "!c1") { return 1 }
+    if (Text == "!c2") { return 1 }
+    if (Text == "!fade") { return 1 }
+    if (Text == "!jfade") { return 1 }
+    if (Text == "!jstate") { return 1 }
+    return 0
+}
+
+function number hasCellAccess(Player:entity) {
+    if (!Player:isValid() | !Player:isPlayer()) { return 0 }
+
+    if (Blacklist:exists(Player:steamID())) { return 0 }
+
+    if (Player == owner()) { return 1 }
+    if (Whitelist:exists(Player:steamID())) { return 1 }
+    if (JobGroups:exists(Player:team():teamName())) { return 1 }
+
+    return 0
+}
+
+function entity getAllowedNearbyPlayer(ButtonEnt:entity) {
+    local ButtonPos = entity():pos()
+
+    if (ButtonEnt:isValid()) {
+        ButtonPos = ButtonEnt:pos()
+    }
+
+    findByClass("player")
+
+    foreach (K:number, Ply:entity = findToArray()) {
+        if (Ply:isValid() & Ply:isPlayer()) {
+            if (Ply:pos():distance(ButtonPos) <= DetectRadius) {
+                if (hasCellAccess(Ply)) {
+                    return Ply
+                }
+            }
+        }
+    }
+
+    return noentity()
+}
+
+function void addCellLog(Text:string) {
+    Last5 = Last4
+    Last4 = Last3
+    Last3 = Last2
+    Last2 = Last1
+    Last1 = Text
+}
+
+function string stateText(Open:number) {
+    if (Open) { return "OPEN" }
+    return "CLOSED"
+}
+
+function void triggerJail(Player:entity) {
+    J = 1
+    JOpen = !JOpen
+    updateLEDs()
+
+    addCellLog(Player:name() + " " + (JOpen ? "opened" : "closed") + " JAIL")
+    print("[CELLS] " + Player:name() + " " + (JOpen ? "opened" : "closed") + " JAIL")
+
+    timer("j_reset", 200)
+}
+
+function void triggerCell1(Player:entity) {
+    C1 = 1
+    C1Open = !C1Open
+    updateLEDs()
+
+    addCellLog(Player:name() + " " + (C1Open ? "opened" : "closed") + " CELL 1")
+    print("[CELLS] " + Player:name() + " " + (C1Open ? "opened" : "closed") + " CELL 1")
+
+    timer("c1_reset", 200)
+}
+
+function void triggerCell2(Player:entity) {
+    C2 = 1
+    C2Open = !C2Open
+    updateLEDs()
+
+    addCellLog(Player:name() + " " + (C2Open ? "opened" : "closed") + " CELL 2")
+    print("[CELLS] " + Player:name() + " " + (C2Open ? "opened" : "closed") + " CELL 2")
+
+    timer("c2_reset", 200)
+}
+
+function void triggerAll(Player:entity) {
+    J = 1
+    C1 = 1
+    C2 = 1
+
+    JOpen = 1
+    C1Open = 1
+    C2Open = 1
+    updateLEDs()
+
+    addCellLog("Keypad opened all cells")
+    print("[CELLS] Keypad opened all cells and JAIL")
+
+    timer("j_reset", 200)
+    timer("c1_reset", 200)
+    timer("c2_reset", 200)
+}
+
+function void drawHUD() {
+    if (HUD != nowirelink()) {
+        HUD:egpClear()
+
+        local X = 800
+        local Y = 20
+
+        local ClosedCol = vec(0,255,140)
+        local OpenCol = vec(255,40,40)
+        local WhiteCol = vec(255,255,255)
+        local GreyCol = vec(180,180,180)
+
+        HUD:egpBox(1, vec2(X, Y), vec2(280, 38))
+        HUD:egpColor(1, vec4(20,20,20,180))
+
+        HUD:egpText(2, "CELL LOG", vec2(X, Y))
+        HUD:egpAlign(2, 1, 1)
+        HUD:egpSize(2, 24)
+        HUD:egpColor(2, WhiteCol)
+
+        HUD:egpBox(3, vec2(X, Y + 150), vec2(280, 350))
+        HUD:egpColor(3, vec4(0,0,0,110))
+
+        HUD:egpBox(10, vec2(X - 70, Y + 70), vec2(120, 42))
+        HUD:egpBox(11, vec2(X + 70, Y + 70), vec2(120, 42))
+        HUD:egpBox(12, vec2(X, Y + 125), vec2(120, 42))
+
+        HUD:egpColor(10, vec4(25,25,25,150))
+        HUD:egpColor(11, vec4(25,25,25,150))
+        HUD:egpColor(12, vec4(25,25,25,150))
+
+        HUD:egpText(20, "JAIL", vec2(X - 70, Y + 58))
+        HUD:egpText(21, stateText(JOpen), vec2(X - 70, Y + 78))
+
+        HUD:egpText(22, "CELL 1", vec2(X + 70, Y + 58))
+        HUD:egpText(23, stateText(C1Open), vec2(X + 70, Y + 78))
+
+        HUD:egpText(24, "CELL 2", vec2(X, Y + 113))
+        HUD:egpText(25, stateText(C2Open), vec2(X, Y + 133))
+
+        HUD:egpAlign(20,1,1)
+        HUD:egpAlign(21,1,1)
+        HUD:egpAlign(22,1,1)
+        HUD:egpAlign(23,1,1)
+        HUD:egpAlign(24,1,1)
+        HUD:egpAlign(25,1,1)
+
+        HUD:egpSize(20,12)
+        HUD:egpSize(22,12)
+        HUD:egpSize(24,12)
+
+        HUD:egpSize(21,15)
+        HUD:egpSize(23,15)
+        HUD:egpSize(25,15)
+
+        HUD:egpColor(20, GreyCol)
+        HUD:egpColor(22, GreyCol)
+        HUD:egpColor(24, GreyCol)
+
+        HUD:egpColor(21, JOpen ? OpenCol : ClosedCol)
+        HUD:egpColor(23, C1Open ? OpenCol : ClosedCol)
+        HUD:egpColor(25, C2Open ? OpenCol : ClosedCol)
+
+        HUD:egpText(30, "RECENT CELL EVENTS", vec2(X, Y + 178))
+        HUD:egpAlign(30,1,1)
+        HUD:egpSize(30,15)
+        HUD:egpColor(30, WhiteCol)
+
+        HUD:egpText(31, "1. " + Last1, vec2(X - 125, Y + 205))
+        HUD:egpText(32, "2. " + Last2, vec2(X - 125, Y + 228))
+        HUD:egpText(33, "3. " + Last3, vec2(X - 125, Y + 251))
+        HUD:egpText(34, "4. " + Last4, vec2(X - 125, Y + 274))
+        HUD:egpText(35, "5. " + Last5, vec2(X - 125, Y + 297))
+
+        HUD:egpSize(31,12)
+        HUD:egpSize(32,12)
+        HUD:egpSize(33,12)
+        HUD:egpSize(34,12)
+        HUD:egpSize(35,12)
+
+        HUD:egpColor(31, WhiteCol)
+        HUD:egpColor(32, WhiteCol)
+        HUD:egpColor(33, WhiteCol)
+        HUD:egpColor(34, WhiteCol)
+        HUD:egpColor(35, WhiteCol)
+    }
+}
+
+if (clk("button_check")) {
+
+    if (JBTN & !JLast & !JailCooldown) {
+        local Ply = getAllowedNearbyPlayer(JBUTTON)
+        JailCooldown = 1
+        timer("jail_cd", 1500)
+
+        if (Ply:isValid()) {
+            print("{green JAIL - Access Accepted}")
+            triggerJail(Ply)
+        } else {
+            print("{red JAIL - Access Denied}")
+        }
+    }
+    JLast = JBTN
+
+    if (JBTN2 & !J2Last & !JailCooldown) {
+        local Ply = getAllowedNearbyPlayer(JBUTTON2)
+        JailCooldown = 1
+        timer("jail_cd", 1500)
+
+        if (Ply:isValid()) {
+            print("{green JAIL - Access Accepted}")
+            triggerJail(Ply)
+        } else {
+            print("{red JAIL - Access Denied}")
+        }
+    }
+    J2Last = JBTN2
+
+    if (C1BTN & !C1Last & !Cell1Cooldown) {
+        local Ply = getAllowedNearbyPlayer(C1BUTTON)
+        Cell1Cooldown = 1
+        timer("cell1_cd", 1500)
+
+        if (Ply:isValid()) {
+            print("{green CELL 1 - Access Accepted}")
+            triggerCell1(Ply)
+        } else {
+            print("{red CELL 1 - Access Denied}")
+        }
+    }
+    C1Last = C1BTN
+
+    if (C1BTN2 & !C12Last & !Cell1Cooldown) {
+        local Ply = getAllowedNearbyPlayer(C1BUTTON2)
+        Cell1Cooldown = 1
+        timer("cell1_cd", 1500)
+
+        if (Ply:isValid()) {
+            print("{green CELL 1 - Access Accepted}")
+            triggerCell1(Ply)
+        } else {
+            print("{red CELL 1 - Access Denied}")
+        }
+    }
+    C12Last = C1BTN2
+
+    if (C2BTN & !C2Last & !Cell2Cooldown) {
+        local Ply = getAllowedNearbyPlayer(C2BUTTON)
+        Cell2Cooldown = 1
+        timer("cell2_cd", 1500)
+
+        if (Ply:isValid()) {
+            print("{green CELL 2 - Access Accepted}")
+            triggerCell2(Ply)
+        } else {
+            print("{red CELL 2 - Access Denied}")
+        }
+    }
+    C2Last = C2BTN
+
+    if (C2BTN2 & !C22Last & !Cell2Cooldown) {
+        local Ply = getAllowedNearbyPlayer(C2BUTTON2)
+        Cell2Cooldown = 1
+        timer("cell2_cd", 1500)
+
+        if (Ply:isValid()) {
+            print("{green CELL 2 - Access Accepted}")
+            triggerCell2(Ply)
+        } else {
+            print("{red CELL 2 - Access Denied}")
+        }
+    }
+    C22Last = C2BTN2
+
+    if (ALLBTN & !AllLast & !AllCooldown) {
+        AllCooldown = 1
+        timer("all_cd", 1500)
+
+        print("{green ALL CELLS - Access Accepted}")
+        triggerAll(owner())
+    }
+    AllLast = ALLBTN
+
+    timer("button_check", 50)
+}
+
+event chat(Player:entity, Message:string, Team:number) {
+
+    Msg = Message
+    Args = Msg:explode(" ")
+    Command = Args[1,string]:lower()
+
+    if (Command == "!jadd" & Player == owner()) {
+        if (Args:count() >= 2) {
+            Target = findPlayerByName(Msg:sub(7))
+            if (Target:isValid()) {
+                Whitelist[Target:steamID(),string] = Target:name()
+                Blacklist:unset(Target:steamID())
+                print("{green [CELLS]} Added user: " + Target:name())
+            }
+        }
+    }
+
+    if (Command == "!jdel" & Player == owner()) {
+        if (Args:count() >= 2) {
+            Target = findPlayerByName(Msg:sub(7))
+            if (Target:isValid()) {
+                if (Whitelist:exists(Target:steamID())) {
+                    Whitelist:unset(Target:steamID())
+                    print("{red [CELLS]} Removed user: " + Target:name())
+                } else {
+                    print("{yellow [CELLS]} " + Target:name() + " is not whitelisted")
+                }
+            }
+        }
+    }
+
+    if (Command == "!jblacklist" & Player == owner()) {
+        if (Args:count() >= 2) {
+            Target = findPlayerByName(Msg:sub(13))
+            if (Target:isValid()) {
+                Blacklist[Target:steamID(),string] = Target:name()
+                Whitelist:unset(Target:steamID())
+                print("{red [CELLS]} Blacklisted user: " + Target:name())
+            }
+        }
+    }
+
+    if (Command == "!junblacklist" & Player == owner()) {
+        if (Args:count() >= 2) {
+            Target = findPlayerByName(Msg:sub(15))
+            if (Target:isValid()) {
+                if (Blacklist:exists(Target:steamID())) {
+                    Blacklist:unset(Target:steamID())
+                    print("{green [CELLS]} Removed blacklist: " + Target:name())
+                } else {
+                    print("{yellow [CELLS]} " + Target:name() + " is not blacklisted")
+                }
+            }
+        }
+    }
+
+    if (Command == "!jaddrole" & Player == owner()) {
+        if (Args:count() >= 2) {
+            Role = Args[2,string]:upper()
+
+            if (JobData:exists(Role) & !AddedJobs:exists(Role)) {
+                foreach (K:number, JobName:string = JobData[Role,array]) {
+                    JobGroups[JobName,string] = Role
+                }
+
+                AddedJobs[Role,string] = Role
+                print("{green [CELLS]} Added role: " + Role)
+            }
+        }
+    }
+
+    if (Command == "!jdelrole" & Player == owner()) {
+        if (Args:count() >= 2) {
+            Role = Args[2,string]:upper()
+
+            if (JobData:exists(Role)) {
+                foreach (K:number, JobName:string = JobData[Role,array]) {
+                    JobGroups:unset(JobName)
+                }
+
+                AddedJobs:unset(Role)
+                print("{red [CELLS]} Removed role: " + Role)
+            }
+        }
+    }
+
+    if (Command == "!jlist" & Player == owner()) {
+        print("{blue === WHITELIST ===}")
+
+        Keys = Whitelist:keys()
+        Values = Whitelist:values()
+
+        if (Keys:count() == 0) {
+            print("{yellow No players whitelisted}")
+        } else {
+            foreach (K:number, V:string = Keys) {
+                print("{green - " + Values[K,string] + "}")
+            }
+        }
+
+        print("{blue === BLACKLIST ===}")
+
+        Keys = Blacklist:keys()
+        Values = Blacklist:values()
+
+        if (Keys:count() == 0) {
+            print("{yellow No players blacklisted}")
+        } else {
+            foreach (K:number, V:string = Keys) {
+                print("{red - " + Values[K,string] + "}")
+            }
+        }
+
+        print("{blue === ROLE ACCESS ===}")
+
+        Roles = AddedJobs:keys()
+
+        if (Roles:count() == 0) {
+            print("{yellow No roles added}")
+        } else {
+            foreach (K:number, V:string = Roles) {
+                print("{green - " + V + "}")
+            }
+        }
+    }
+
+    if (hasCellAccess(Player)) {
+        if (Msg == "!j") {
+            print("{green JAIL - Access Accepted}")
+            triggerJail(Player)
+        }
+
+        if (Msg == "!c1") {
+            print("{green CELL 1 - Access Accepted}")
+            triggerCell1(Player)
+        }
+
+        if (Msg == "!c2") {
+            print("{green CELL 2 - Access Accepted}")
+            triggerCell2(Player)
+        }
+
+        if (Msg == "!fade" | Msg == "!jfade") {
+            print("{green FRONT GATE - Access Accepted}")
+            FADE = 1
+            FadeOpen = 1
+            print("[CELLS] " + Player:name() + " opened Front")
+            timer("fade_close", 5000)
+        }
+
+        if (Msg == "!jstate") {
+            print("{green JAIL STATE - Access Accepted}")
+            JOpen = 0
+            C1Open = 0
+            C2Open = 0
+            updateLEDs()
+
+            addCellLog(Player:name() + " reset cell states")
+            print("[CELLS] " + Player:name() + " reset cell states")
+        }
+    } else {
+        if (isDoorCommand(Msg)) {
+            if (Msg == "!j") { print("{red JAIL - Access Denied}") }
+            if (Msg == "!c1") { print("{red CELL 1 - Access Denied}") }
+            if (Msg == "!c2") { print("{red CELL 2 - Access Denied}") }
+            if (Msg == "!fade" | Msg == "!jfade") { print("{red FRONT GATE - Access Denied}") }
+            if (Msg == "!jstate") { print("{red JAIL STATE - Access Denied}") }
+        }
+    }
+}
+
+if (clk("j_reset")) { J = 0 }
+if (clk("c1_reset")) { C1 = 0 }
+if (clk("c2_reset")) { C2 = 0 }
+
+if (clk("fade_close")) {
+    FADE = 0
+    FadeOpen = 0
+    print("[CELLS] Front auto closed")
+}
+
+if (clk("jail_cd")) { JailCooldown = 0 }
+if (clk("cell1_cd")) { Cell1Cooldown = 0 }
+if (clk("cell2_cd")) { Cell2Cooldown = 0 }
+if (clk("all_cd")) { AllCooldown = 0 }
+
+if (clk("hud_update") | first()) {
+    updateLEDs()
+    drawHUD()
+    timer("hud_update", 500)
+}
