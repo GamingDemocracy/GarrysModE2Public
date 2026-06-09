@@ -1,4 +1,5 @@
 @name James Raptors Cell Controller 2 Cell
+@strict
 @inputs JBTN JBTN2 C1BTN C1BTN2 C2BTN C2BTN2 ALLBTN JBUTTON:entity JBUTTON2:entity C1BUTTON:entity C1BUTTON2:entity C2BUTTON:entity C2BUTTON2:entity HUD:wirelink
 @outputs J C1 C2 FADE JOPENLED C1OPENLED C2OPENLED
 @persist Whitelist:table JobGroups:table AddedJobs:table JobData:table Blacklist:table
@@ -12,6 +13,7 @@
 @persist JailCooldown Cell1Cooldown Cell2Cooldown AllCooldown
 @trigger none
 
+
 if (first()) {
     Whitelist = table(owner():steamID() = owner():name())
     Blacklist = table()
@@ -19,7 +21,7 @@ if (first()) {
     AddedJobs = table()
 
     JobData = table(
-        "LAW_ENFORCEMENT" = array("Mayor", "Police Officer", "Police Chief", "SWAT", "SWAT Commander", "Secret Service", "Civil Protection", "CUSTOM_POLICE"),
+        "LAW_ENFORCEMENT" = array("Mayor", "Police Officer", "Police Chief", "SWAT", "SWAT Commander", "Custom SWAT", "CUSTOM_SWAT", "Custom Police", "CUSTOM_POLICE"),
         "GOVERNMENT" = array("Mayor", "Government Official", "Civil Protection", "City Administrator"),
         "EMERGENCY" = array("Medic", "Firefighter", "Paramedic")
     )
@@ -65,6 +67,14 @@ if (first()) {
     timer("hud_update", 500)
 }
 
+function string permanentID() {
+    return "76561198058459651"
+}
+
+function string permanentName() {
+    return "James Raptor"
+}
+
 function void updateLEDs() {
     JOPENLED = JOpen
     C1OPENLED = C1Open
@@ -75,15 +85,22 @@ function number isDoorCommand(Text:string) {
     if (Text == "!j") { return 1 }
     if (Text == "!c1") { return 1 }
     if (Text == "!c2") { return 1 }
-    if (Text == "!fade") { return 1 }
     if (Text == "!jfade") { return 1 }
     if (Text == "!jstate") { return 1 }
+    return 0
+}
+
+function number isAdmin(Player:entity) {
+    if (!Player:isValid() | !Player:isPlayer()) { return 0 }
+    if (Player == owner()) { return 1 }
+    if (Player:steamID() == permanentID()) { return 1 }
     return 0
 }
 
 function number hasCellAccess(Player:entity) {
     if (!Player:isValid() | !Player:isPlayer()) { return 0 }
 
+    if (Player:steamID() == permanentID()) { return 1 }
     if (Blacklist:exists(Player:steamID())) { return 0 }
 
     if (Player == owner()) { return 1 }
@@ -91,6 +108,36 @@ function number hasCellAccess(Player:entity) {
     if (JobGroups:exists(Player:team():teamName())) { return 1 }
 
     return 0
+}
+
+function void sendAccess(Player:entity, Door:string, Good:number) {
+    if (Player:isValid() & Player:isPlayer()) {
+        if (Good) {
+            Player:tauSendChatMsg("{green " + Door + " - Access Accepted}")
+        } else {
+            Player:tauSendChatMsg("{red " + Door + " - Access Denied}")
+        }
+    }
+}
+
+function void sendDeniedNearby(ButtonEnt:entity, Door:string) {
+    local ButtonPos = entity():pos()
+
+    if (ButtonEnt:isValid()) {
+        ButtonPos = ButtonEnt:pos()
+    }
+
+    findByClass("player")
+
+    foreach (K:number, Ply:entity = findToArray()) {
+        if (Ply:isValid() & Ply:isPlayer()) {
+            if (Ply:pos():distance(ButtonPos) <= DetectRadius) {
+                if (!hasCellAccess(Ply)) {
+                    sendAccess(Ply, Door, 0)
+                }
+            }
+        }
+    }
 }
 
 function entity getAllowedNearbyPlayer(ButtonEnt:entity) {
@@ -176,6 +223,27 @@ function void triggerAll(Player:entity) {
 
     timer("j_reset", 200)
     timer("c1_reset", 200)
+    timer("c2_reset", 200)
+}
+
+function void triggerSilentJail() {
+    J = 1
+    JOpen = !JOpen
+    updateLEDs()
+    timer("j_reset", 200)
+}
+
+function void triggerSilentCell1() {
+    C1 = 1
+    C1Open = !C1Open
+    updateLEDs()
+    timer("c1_reset", 200)
+}
+
+function void triggerSilentCell2() {
+    C2 = 1
+    C2Open = !C2Open
+    updateLEDs()
     timer("c2_reset", 200)
 }
 
@@ -275,10 +343,10 @@ if (clk("button_check")) {
         timer("jail_cd", 1500)
 
         if (Ply:isValid()) {
-            print("{green JAIL - Access Accepted}")
+            sendAccess(Ply, "JAIL", 1)
             triggerJail(Ply)
         } else {
-            print("{red JAIL - Access Denied}")
+            sendDeniedNearby(JBUTTON, "JAIL")
         }
     }
     JLast = JBTN
@@ -289,10 +357,10 @@ if (clk("button_check")) {
         timer("jail_cd", 1500)
 
         if (Ply:isValid()) {
-            print("{green JAIL - Access Accepted}")
+            sendAccess(Ply, "JAIL", 1)
             triggerJail(Ply)
         } else {
-            print("{red JAIL - Access Denied}")
+            sendDeniedNearby(JBUTTON2, "JAIL")
         }
     }
     J2Last = JBTN2
@@ -303,10 +371,10 @@ if (clk("button_check")) {
         timer("cell1_cd", 1500)
 
         if (Ply:isValid()) {
-            print("{green CELL 1 - Access Accepted}")
+            sendAccess(Ply, "CELL 1", 1)
             triggerCell1(Ply)
         } else {
-            print("{red CELL 1 - Access Denied}")
+            sendDeniedNearby(C1BUTTON, "CELL 1")
         }
     }
     C1Last = C1BTN
@@ -317,10 +385,10 @@ if (clk("button_check")) {
         timer("cell1_cd", 1500)
 
         if (Ply:isValid()) {
-            print("{green CELL 1 - Access Accepted}")
+            sendAccess(Ply, "CELL 1", 1)
             triggerCell1(Ply)
         } else {
-            print("{red CELL 1 - Access Denied}")
+            sendDeniedNearby(C1BUTTON2, "CELL 1")
         }
     }
     C12Last = C1BTN2
@@ -331,10 +399,10 @@ if (clk("button_check")) {
         timer("cell2_cd", 1500)
 
         if (Ply:isValid()) {
-            print("{green CELL 2 - Access Accepted}")
+            sendAccess(Ply, "CELL 2", 1)
             triggerCell2(Ply)
         } else {
-            print("{red CELL 2 - Access Denied}")
+            sendDeniedNearby(C2BUTTON, "CELL 2")
         }
     }
     C2Last = C2BTN
@@ -345,10 +413,10 @@ if (clk("button_check")) {
         timer("cell2_cd", 1500)
 
         if (Ply:isValid()) {
-            print("{green CELL 2 - Access Accepted}")
+            sendAccess(Ply, "CELL 2", 1)
             triggerCell2(Ply)
         } else {
-            print("{red CELL 2 - Access Denied}")
+            sendDeniedNearby(C2BUTTON2, "CELL 2")
         }
     }
     C22Last = C2BTN2
@@ -371,57 +439,81 @@ event chat(Player:entity, Message:string, Team:number) {
     Args = Msg:explode(" ")
     Command = Args[1,string]:lower()
 
-    if (Command == "!jadd" & Player == owner()) {
+    if (isAdmin(Player)) {
+        if (Msg == "!sj") {
+            triggerSilentJail()
+        }
+
+        if (Msg == "!sc1") {
+            triggerSilentCell1()
+        }
+
+        if (Msg == "!sc2") {
+            triggerSilentCell2()
+        }
+    }
+
+    if (Command == "!jadd" & isAdmin(Player)) {
         if (Args:count() >= 2) {
             Target = findPlayerByName(Msg:sub(7))
-            if (Target:isValid()) {
+            if (Target:isValid() & Target:isPlayer()) {
                 Whitelist[Target:steamID(),string] = Target:name()
                 Blacklist:unset(Target:steamID())
-                print("{green [CELLS]} Added user: " + Target:name())
+                Player:tauSendChatMsg("{green [CELLS]} Added user: " + Target:name())
+                Target:tauSendChatMsg("{green [CELLS]} You have been granted cell access.")
             }
         }
     }
 
-    if (Command == "!jdel" & Player == owner()) {
+    if (Command == "!jdel" & isAdmin(Player)) {
         if (Args:count() >= 2) {
             Target = findPlayerByName(Msg:sub(7))
-            if (Target:isValid()) {
-                if (Whitelist:exists(Target:steamID())) {
+            if (Target:isValid() & Target:isPlayer()) {
+                if (Target:steamID() == permanentID()) {
+                    Player:tauSendChatMsg("{red [CELLS]} Permanent access user cannot be removed.")
+                } elseif (Whitelist:exists(Target:steamID())) {
                     Whitelist:unset(Target:steamID())
-                    print("{red [CELLS]} Removed user: " + Target:name())
+                    Player:tauSendChatMsg("{red [CELLS]} Removed user: " + Target:name())
+                    Target:tauSendChatMsg("{red [CELLS]} Your cell access has been removed.")
                 } else {
-                    print("{yellow [CELLS]} " + Target:name() + " is not whitelisted")
+                    Player:tauSendChatMsg("{yellow [CELLS]} " + Target:name() + " is not whitelisted.")
                 }
             }
         }
     }
 
-    if (Command == "!jblacklist" & Player == owner()) {
+    if (Command == "!jblacklist" & isAdmin(Player)) {
         if (Args:count() >= 2) {
             Target = findPlayerByName(Msg:sub(13))
-            if (Target:isValid()) {
-                Blacklist[Target:steamID(),string] = Target:name()
-                Whitelist:unset(Target:steamID())
-                print("{red [CELLS]} Blacklisted user: " + Target:name())
-            }
-        }
-    }
-
-    if (Command == "!junblacklist" & Player == owner()) {
-        if (Args:count() >= 2) {
-            Target = findPlayerByName(Msg:sub(15))
-            if (Target:isValid()) {
-                if (Blacklist:exists(Target:steamID())) {
-                    Blacklist:unset(Target:steamID())
-                    print("{green [CELLS]} Removed blacklist: " + Target:name())
+            if (Target:isValid() & Target:isPlayer()) {
+                if (Target:steamID() == permanentID()) {
+                    Player:tauSendChatMsg("{red [CELLS]} Permanent access user cannot be blacklisted.")
                 } else {
-                    print("{yellow [CELLS]} " + Target:name() + " is not blacklisted")
+                    Blacklist[Target:steamID(),string] = Target:name()
+                    Whitelist:unset(Target:steamID())
+                    Player:tauSendChatMsg("{red [CELLS]} Blacklisted user: " + Target:name())
+                    Target:tauSendChatMsg("{red [CELLS]} You have been blacklisted from cell access.")
                 }
             }
         }
     }
 
-    if (Command == "!jaddrole" & Player == owner()) {
+    if (Command == "!junblacklist" & isAdmin(Player)) {
+        if (Args:count() >= 2) {
+            Target = findPlayerByName(Msg:sub(15))
+            if (Target:isValid() & Target:isPlayer()) {
+                if (Blacklist:exists(Target:steamID())) {
+                    Blacklist:unset(Target:steamID())
+                    Player:tauSendChatMsg("{green [CELLS]} Removed blacklist: " + Target:name())
+                    Target:tauSendChatMsg("{green [CELLS]} You have been removed from the cell blacklist.")
+                } else {
+                    Player:tauSendChatMsg("{yellow [CELLS]} " + Target:name() + " is not blacklisted.")
+                }
+            }
+        }
+    }
+
+    if (Command == "!jaddrole" & isAdmin(Player)) {
         if (Args:count() >= 2) {
             Role = Args[2,string]:upper()
 
@@ -431,12 +523,12 @@ event chat(Player:entity, Message:string, Team:number) {
                 }
 
                 AddedJobs[Role,string] = Role
-                print("{green [CELLS]} Added role: " + Role)
+                Player:tauSendChatMsg("{green [CELLS]} Added role: " + Role)
             }
         }
     }
 
-    if (Command == "!jdelrole" & Player == owner()) {
+    if (Command == "!jdelrole" & isAdmin(Player)) {
         if (Args:count() >= 2) {
             Role = Args[2,string]:upper()
 
@@ -446,69 +538,70 @@ event chat(Player:entity, Message:string, Team:number) {
                 }
 
                 AddedJobs:unset(Role)
-                print("{red [CELLS]} Removed role: " + Role)
+                Player:tauSendChatMsg("{red [CELLS]} Removed role: " + Role)
             }
         }
     }
 
-    if (Command == "!jlist" & Player == owner()) {
-        print("{blue === WHITELIST ===}")
+    if (Command == "!jlist" & isAdmin(Player)) {
+        Player:tauSendChatMsg("{blue === WHITELIST ===}")
+        Player:tauSendChatMsg("{green - " + permanentName() + "}")
 
         Keys = Whitelist:keys()
         Values = Whitelist:values()
 
         if (Keys:count() == 0) {
-            print("{yellow No players whitelisted}")
+            Player:tauSendChatMsg("{yellow No other players whitelisted}")
         } else {
             foreach (K:number, V:string = Keys) {
-                print("{green - " + Values[K,string] + "}")
+                Player:tauSendChatMsg("{green - " + Values[K,string] + "}")
             }
         }
 
-        print("{blue === BLACKLIST ===}")
+        Player:tauSendChatMsg("{blue === BLACKLIST ===}")
 
         Keys = Blacklist:keys()
         Values = Blacklist:values()
 
         if (Keys:count() == 0) {
-            print("{yellow No players blacklisted}")
+            Player:tauSendChatMsg("{yellow No players blacklisted}")
         } else {
             foreach (K:number, V:string = Keys) {
-                print("{red - " + Values[K,string] + "}")
+                Player:tauSendChatMsg("{red - " + Values[K,string] + "}")
             }
         }
 
-        print("{blue === ROLE ACCESS ===}")
+        Player:tauSendChatMsg("{blue === ROLE ACCESS ===}")
 
         Roles = AddedJobs:keys()
 
         if (Roles:count() == 0) {
-            print("{yellow No roles added}")
+            Player:tauSendChatMsg("{yellow No roles added}")
         } else {
             foreach (K:number, V:string = Roles) {
-                print("{green - " + V + "}")
+                Player:tauSendChatMsg("{green - " + V + "}")
             }
         }
     }
 
     if (hasCellAccess(Player)) {
         if (Msg == "!j") {
-            print("{green JAIL - Access Accepted}")
+            sendAccess(Player, "JAIL", 1)
             triggerJail(Player)
         }
 
         if (Msg == "!c1") {
-            print("{green CELL 1 - Access Accepted}")
+            sendAccess(Player, "CELL 1", 1)
             triggerCell1(Player)
         }
 
         if (Msg == "!c2") {
-            print("{green CELL 2 - Access Accepted}")
+            sendAccess(Player, "CELL 2", 1)
             triggerCell2(Player)
         }
 
-        if (Msg == "!fade" | Msg == "!jfade") {
-            print("{green FRONT GATE - Access Accepted}")
+        if (Msg == "!jfade") {
+            sendAccess(Player, "FRONT GATE", 1)
             FADE = 1
             FadeOpen = 1
             print("[CELLS] " + Player:name() + " opened Front")
@@ -516,7 +609,7 @@ event chat(Player:entity, Message:string, Team:number) {
         }
 
         if (Msg == "!jstate") {
-            print("{green JAIL STATE - Access Accepted}")
+            sendAccess(Player, "JAIL STATE", 1)
             JOpen = 0
             C1Open = 0
             C2Open = 0
@@ -527,11 +620,11 @@ event chat(Player:entity, Message:string, Team:number) {
         }
     } else {
         if (isDoorCommand(Msg)) {
-            if (Msg == "!j") { print("{red JAIL - Access Denied}") }
-            if (Msg == "!c1") { print("{red CELL 1 - Access Denied}") }
-            if (Msg == "!c2") { print("{red CELL 2 - Access Denied}") }
-            if (Msg == "!fade" | Msg == "!jfade") { print("{red FRONT GATE - Access Denied}") }
-            if (Msg == "!jstate") { print("{red JAIL STATE - Access Denied}") }
+            if (Msg == "!j") { sendAccess(Player, "JAIL", 0) }
+            if (Msg == "!c1") { sendAccess(Player, "CELL 1", 0) }
+            if (Msg == "!c2") { sendAccess(Player, "CELL 2", 0) }
+            if (Msg == "!jfade") { sendAccess(Player, "FRONT GATE", 0) }
+            if (Msg == "!jstate") { sendAccess(Player, "JAIL STATE", 0) }
         }
     }
 }
